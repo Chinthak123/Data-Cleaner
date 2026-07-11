@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        
+        body { font-family: sans-serif; background: #f0f2f5; padding: 20px; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f8f9fa; }
+        button { padding: 8px 16px; margin: 4px; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 4px; }
+        button:hover { background: #0056b3; }
+        .error { color: red; padding: 10px; margin-top: 10px; }
+        .success { color: green; padding: 10px; margin-top: 10px; }
+        .status { margin-top: 10px; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>DataPolish</h1>
+        <div>
+            <input type="file" id="fileInput" accept=".csv">
+            <button onclick="upload()">Upload</button>
+        </div>
+        <div class="status" id="status"></div>
+        <hr>
+        <div>
+            <button onclick="clean('remove_duplicates')">Remove Duplicates</button>
+            <button onclick="clean('drop_nulls')">Drop Nulls</button>
+            <button onclick="clean('fill_median')">Fill Median</button>
+            <button onclick="clean('strip_whitespace')">Strip Whitespace</button>
+            <button onclick="clean('remove_outliers')">Remove Outliers</button>
+        </div>
+        <div id="preview"></div>
+    </div>
+    <script>
+        let uploadedFilename = null;
+
+        async function upload() {
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                document.getElementById('status').innerHTML = '<span class="error">Please select a file first</span>';
+                return;
+            }
+
+            let formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                let res = await fetch('/upload', {method: 'POST', body: formData});
+                let data = await res.json();
+                if (res.ok) {
+                    uploadedFilename = data.filename;
+                    document.getElementById('status').innerHTML = `<span class="success">✓ File uploaded: ${data.filename}</span>`;
+                } else {
+                    document.getElementById('status').innerHTML = `<span class="error">✗ Upload failed</span>`;
+                }
+            } catch (e) {
+                document.getElementById('status').innerHTML = `<span class="error">Error: ${e.message}</span>`;
+            }
+        }
+
+        async function clean(action) {
+            if (!uploadedFilename) {
+                document.getElementById('status').innerHTML = '<span class="error">Please upload a file first</span>';
+                return;
+            }
+
+            let formData = new FormData();
+            formData.append('action', action);
+            formData.append('filename', uploadedFilename);
+            
+            try {
+                let res = await fetch('/clean', {method: 'POST', body: formData});
+                if (!res.ok) {
+                    let error = await res.json();
+                    document.getElementById('status').innerHTML = `<span class="error">Error: ${error.detail}</span>`;
+                    return;
+                }
+                let data = await res.json();
+                if (data.preview && data.preview.length > 0) {
+                    renderTable(data.preview);
+                    document.getElementById('status').innerHTML = `<span class="success">✓ Cleaning completed: ${action.replace(/_/g, ' ')}</span>`;
+                }
+            } catch (e) {
+                document.getElementById('status').innerHTML = `<span class="error">Error: ${e.message}</span>`;
+            }
+        }
+
+        function renderTable(data) {
+            let html = '<table><thead><tr>';
+            Object.keys(data[0]).forEach(k => html += `<th>${k}</th>`);
+            html += '</tr></thead><tbody>';
+            data.forEach(row => {
+                html += '<tr>' + Object.values(row).map(v => `<td>${v}</td>`).join('') + '</tr>';
+            });
+            document.getElementById('preview').innerHTML = html + '</tbody></table>';
+        }
+    </script>
+</body>
+</html>

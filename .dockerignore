@@ -1,0 +1,7 @@
+.venv_new
+__pycache__
+*.pyc
+*.pyo
+.git
+.gitignore
+.DS_Store
